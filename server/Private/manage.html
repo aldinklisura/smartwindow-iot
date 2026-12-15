@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Upravljanje prozorima – Smart Window</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/manage.css">
+</head>
+<body>
+  <header id="nav"></header>
+
+  <main class="mpage">
+    <section class="mhero">
+      <div>
+        <h1>Upravljanje prozorima</h1>
+        <p id="summary"></p>
+      </div>
+      <div class="addbox">
+        <input id="newRoom" maxlength="50" placeholder="Prostorija (npr. Spavaća soba)"
+               onkeydown="if (event.key === 'Enter') dodaj()">
+        <button class="btn amber" onclick="dodaj()">Dodaj prozor</button>
+      </div>
+    </section>
+
+    <div class="bulk" id="bulk"></div>
+
+    <div id="panels"></div>
+  </main>
+
+  <script src="/common.js"></script>
+  <script>
+    let prozori = [];
+    const otvoreni = new Set();      // id-jevi prozora čiji su detalji otvoreni
+    let lastJson = '';
+
+    // ikone
+    const SVG = {
+      open: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+      close: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
+      lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+      unlock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
+      pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+      trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+      sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+    };
+    function ic(name) {
+      const s = el('span', 'ico');
+      s.innerHTML = '<svg viewBox="0 0 24 24">' + (SVG[name] || IKONE[name]) + '</svg>';
+      return s;
+    }
+    function dugme(cls, ikona, tekst, title) {
+      const b = el('button', cls);
+      if (ikona) b.appendChild(ic(ikona));
+      if (tekst) b.append(tekst);
+      if (title) { b.title = title; b.setAttribute('aria-label', title); }
+      return b;
+    }
+
+    // komande
+    async function posalji(id, action) {
+      const res = await fetch(`/api/windows/${id}/command`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action })
+      });
+      return res.ok ? null : await greska(res);     // null = uspjeh, inače poruka greške
+    }
+
+    async function komanda(id, action) {
+      const err = await posalji(id, action);
+      if (err) alert(err);
+      osvjezi(true);
+    }
+
+    async function svima(action) {
+      const greske = [];
+      for (const w of prozori) {
+        if (action === 'open' && w.isOpen) continue;
+        if (action === 'close' && !w.isOpen) continue;
+        if (action === 'unlock' && !w.isLocked) continue;
+        if (action === 'lock') {
+          if (w.isLocked) continue;
+          if (w.isOpen) {                              // zaključati se može samo zatvoren prozor
+            const e = await posalji(w.id, 'close');
+            if (e) { greske.push(`${w.name}: ${e}`); continue; }
+          }
+        }
+        const e = await posalji(w.id, action);
+        if (e) greske.push(`${w.name}: ${e}`);
+      }
+      if (greske.length) alert(greske.join('\n'));
+      osvjezi(true);
+    }
+
+    async function dodaj() {
+      const inp = document.getElementById('newRoom');
+      const room = inp.value.trim();
+      if (!room) return;
+      const res = await fetch('/api/windows', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ room })
+      });
+      if (!res.ok) { alert(await greska(res)); return; }
+      inp.value = '';
+      osvjezi(true);
+    }
+
+    async function obrisi(w) {
+      if (!confirm(`Obrisati ${w.name} (${w.room})? Brišu se i rasporedi i historija događaja.`)) return;
+      const res = await fetch(`/api/windows/${w.id}`, { method: 'DELETE' });
+      if (!res.ok) { alert('Brisanje nije uspjelo.'); return; }
+      otvoreni.delete(w.id);
+      osvjezi(true);
+    }
+
+    function uredi(w, title) {
+      title.innerHTML = '';
+      const n = el('input'); n.value = w.name; n.maxLength = 50; n.placeholder = 'Naziv prozora';
+      const r = el('input'); r.value = w.room; r.maxLength = 50; r.placeholder = 'Prostorija';
+      const s = dugme('btn act', null, 'Spremi');
+      s.onclick = async () => {
+        const res = await fetch(`/api/windows/${w.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: n.value, room: r.value })
+        });
+        if (!res.ok) { alert(await greska(res)); return; }
+        osvjezi(true);
+      };
+      const c = dugme('btn ghost', null, 'Odustani');
+      c.onclick = () => osvjezi(true);
+      title.append(n, r, s, c);
+      n.focus();
+    }
+
+    // kartica prozora
+    function napraviPanel(w, zadnji) {
+      const p = el('div', 'mcard');
+      const stanje = w.isLocked ? 'locked' : (w.isOpen ? 'open' : 'closed');
+      const naziv = { locked: 'Zaključan', open: 'Otvoren', closed: 'Zatvoren' }[stanje];
+
+      const pic = el('div', 'mpic ' + stanje);
+      pic.innerHTML = prozorSvg(w);
+      pic.appendChild(el('span', 'pill ' + stanje, naziv));
+      p.appendChild(pic);
+
+      const body = el('div', 'mbody');
+      const title = el('div', 'mtitle');
+      title.appendChild(el('b', '', w.name));
+      title.appendChild(el('span', '', w.room));
+      body.appendChild(title);
+
+      if (zadnji) {
+        const akcija = AKCIJE[zadnji.action] || zadnji.action;
+        body.appendChild(el('div', 'mlast',
+          `Zadnja promjena: ${akcija} – ${IZVORI[zadnji.source] || zadnji.source} · ${fmtDateTime(zadnji.timestamp)}`));
+      } else {
+        body.appendChild(el('div', 'mlast', 'Još nema događaja.'));
+      }
+
+      const dev = el('div', 'devline');
+      dev.append(el('span', 'dot' + (w.online ? ' on' : '')), w.online ? 'Uređaj online' : 'Uređaj offline');
+      body.appendChild(dev);
+
+      if (w.online) {
+        const sens = el('div', 'sensline');
+        const chip = (ikona, txt, cls) => {
+          const s = el('span', 'sens' + (cls ? ' ' + cls : ''));
+          s.appendChild(ic(ikona));
+          s.append(txt);
+          sens.appendChild(s);
+        };
+        chip('thermo', w.temperature != null ? w.temperature.toFixed(1) + ' °C' : '–');
+        chip('drop', w.humidity != null ? Math.round(w.humidity) + ' %' : '–');
+        chip('rain', w.rainSensor == null ? '–' : (w.rainSensor ? 'mokro' : 'suho'), w.rainSensor ? 'wet' : '');
+        if (w.light != null) chip('sun', w.light >= 50 ? 'svijetlo' : 'tamno');
+        body.appendChild(sens);
+      }
+
+      const btns = el('div', 'mbtns');
+      const t = dugme('btn act', w.isOpen ? 'close' : 'open', w.isOpen ? 'Zatvori' : 'Otvori');
+      t.onclick = () => komanda(w.id, w.isOpen ? 'close' : 'open');
+      const l = dugme('btn lockbtn' + (w.isLocked ? ' on' : ''), w.isLocked ? 'unlock' : 'lock',
+                      w.isLocked ? 'Otključaj' : 'Zaključaj');
+      l.onclick = () => komanda(w.id, w.isLocked ? 'unlock' : 'lock');
+      const u = dugme('btn sq', 'pen', '', 'Uredi naziv');
+      u.onclick = () => uredi(w, title);
+      const d = dugme('btn sq danger', 'trash', '', 'Obriši prozor');
+      d.onclick = () => obrisi(w);
+      btns.append(t, l, u, d);
+      body.appendChild(btns);
+
+      p.appendChild(body);
+      p.appendChild(napraviDetalje(w));
+      return p;
+    }
+
+    // detalji: rasporedi i historija
+    function napraviDetalje(w) {
+      const d = document.createElement('details');
+      d.className = 'mdet';
+      d.appendChild(el('summary', '', 'Rasporedi i historija'));
+      const body = el('div', 'dbody');
+      d.appendChild(body);
+
+      let loaded = false;
+      const load = () => { loaded = true; ucitajDetalje(w, body); };
+      d.open = otvoreni.has(w.id);
+      if (d.open) load();
+      d.addEventListener('toggle', () => {
+        if (d.open) { otvoreni.add(w.id); if (!loaded) load(); }
+        else { otvoreni.delete(w.id); loaded = false; }
+      });
+      return d;
+    }
+
+    async function ucitajDetalje(w, body) {
+      body.innerHTML = '';
+
+      const lijevo = el('div');
+      lijevo.appendChild(el('h4', '', 'Rasporedi'));
+      const sl = el('div');
+      lijevo.appendChild(sl);
+      lijevo.appendChild(rasporedForma(w, () => ucitajRasporede(w, sl)));
+
+      const desno = el('div');
+      desno.appendChild(el('h4', '', 'Zadnji događaji'));
+      const hl = el('div');
+      desno.appendChild(hl);
+      const clr = dugme('btn ghost clrhist', 'trash', 'Obriši historiju prozora');
+      clr.onclick = async () => {
+        if (!confirm(`Obrisati historiju događaja za ${w.name}? Ovo utiče i na statistiku aktivnosti.`)) return;
+        await fetch(`/api/windows/${w.id}/log`, { method: 'DELETE' });
+        osvjezi(true);
+      };
+      desno.appendChild(clr);
+
+      body.append(lijevo, desno);
+      await Promise.all([ucitajRasporede(w, sl), ucitajHistoriju(w, hl)]);
+    }
+
+    async function ucitajRasporede(w, box) {
+      const res = await fetch(`/api/windows/${w.id}/schedules`);
+      if (!res.ok) return;
+      const list = await res.json();
+      box.innerHTML = '';
+      if (list.length === 0) { box.appendChild(el('div', 'empty', 'Nema rasporeda. Dodaj prvi ispod.')); return; }
+
+      for (const s of list) {
+        const row = el('div', 'schrow' + (s.enabled ? '' : ' off'));
+
+        const left = el('div');
+        left.appendChild(el('div', 'schtime', `${fmtTime(s.openAt)} – ${fmtTime(s.closeAt)}`));
+        const chips = el('div', 'chips');
+        for (const [label, val] of DANI) chips.appendChild(el('span', 'chip' + ((s.daysMask & (1 << val)) ? ' on' : ''), label));
+        left.appendChild(chips);
+        row.appendChild(left);
+
+        const act = el('div', 'schact');
+        const sw = el('button', 'switch');
+        sw.setAttribute('role', 'switch');
+        sw.setAttribute('aria-checked', String(!!s.enabled));
+        sw.title = s.enabled ? 'Raspored je uključen' : 'Raspored je isključen';
+        sw.onclick = async () => {
+          await fetch(`/api/schedules/${s.id}/toggle`, { method: 'POST' });
+          ucitajRasporede(w, box);
+        };
+        const del = dugme('btn sq small danger', 'trash', '', 'Obriši raspored');
+        del.onclick = async () => {
+          await fetch(`/api/schedules/${s.id}`, { method: 'DELETE' });
+          ucitajRasporede(w, box);
+        };
+        act.append(sw, del);
+        row.appendChild(act);
+        box.appendChild(row);
+      }
+    }
+
+    async function ucitajHistoriju(w, box) {
+      const res = await fetch(`/api/windows/${w.id}/log`);
+      if (!res.ok) return;
+      const rows = await res.json();
+      box.innerHTML = '';
+      if (rows.length === 0) { box.appendChild(el('div', 'empty', 'Još nema događaja.')); return; }
+      for (const r of rows) {
+        const row = el('div', 'hrow');
+        const kind = r.action === 'close' && r.source === 'rain' ? 'rain' : r.action;
+        const i = el('span', 'evico ' + kind);
+        i.innerHTML = '<svg viewBox="0 0 24 24">' + (SVG[r.action] || SVG.close) + '</svg>';
+        row.appendChild(i);
+
+        const mid = el('div', 'hmid');
+        const a = AKCIJE[r.action] || r.action;
+        mid.appendChild(el('b', '', a.charAt(0).toUpperCase() + a.slice(1)));
+        mid.appendChild(el('span', 'evsrc' + (r.source === 'rain' ? ' rain' : ''), IZVORI[r.source] || r.source));
+        row.appendChild(mid);
+
+        row.appendChild(el('span', 't', fmtDateTime(r.timestamp)));
+        box.appendChild(row);
+      }
+    }
+
+    function rasporedForma(w, poslije) {
+      const f = el('div', 'rform');
+      const otvori = izbornikVremena(6, 0);
+      const zatvori = izbornikVremena(8, 0);
+
+      const r1 = el('div', 'timerow');
+      r1.append('Otvori u ', otvori, ' zatvori u ', zatvori);
+
+      const dani = el('div', 'daypills');
+      for (const [label, val] of DANI) {
+        const l = el('label', 'daypill');
+        const cb = el('input');
+        cb.type = 'checkbox';
+        cb.value = val;
+        cb.checked = true;
+        l.append(cb, el('span', '', label));
+        dani.appendChild(l);
+      }
+
+      const add = dugme('btn act', null, 'Dodaj raspored');
+      add.onclick = async () => {
+        let daysMask = 0;
+        dani.querySelectorAll('input:checked').forEach(cb => daysMask |= (1 << Number(cb.value)));
+        const res = await fetch(`/api/windows/${w.id}/schedules`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ openAt: otvori.get(), closeAt: zatvori.get(), daysMask })
+        });
+        if (!res.ok) { alert(await greska(res)); return; }
+        poslije();
+      };
+
+      f.append(el('b', '', 'Novi raspored'), r1, dani, add);
+      return f;
+    }
+
+    // zajedničke radnje
+    function napraviBulk() {
+      const box = document.getElementById('bulk');
+      box.appendChild(el('b', '', 'Svi prozori'));
+      for (const [akcija, ikona, tekst] of [
+        ['open', 'open', 'Otvori sve'], ['close', 'close', 'Zatvori sve'],
+        ['lock', 'lock', 'Zaključaj sve'], ['unlock', 'unlock', 'Otključaj sve']]) {
+        const b = dugme('btn ghost', ikona, tekst);
+        b.onclick = () => svima(akcija);
+        box.appendChild(b);
+      }
+    }
+
+    // iscrtavanje i osvježavanje
+    function render(list, log) {
+      const box = document.getElementById('panels');
+      box.innerHTML = '';
+
+      const otv = list.filter(w => w.isOpen).length;
+      const zak = list.filter(w => w.isLocked).length;
+      document.getElementById('summary').textContent =
+        `Ukupno ${list.length} · otvoreno ${otv} · zaključano ${zak}`;
+      document.getElementById('bulk').hidden = list.length === 0;
+
+      if (list.length === 0) {
+        box.appendChild(el('div', 'mempty', 'Još nema prozora. Upiši prostoriju gore i klikni "Dodaj prozor".'));
+        return;
+      }
+      const zadnji = {};
+      for (const r of log) if (!(r.windowId in zadnji)) zadnji[r.windowId] = r;
+      for (const w of list) box.appendChild(napraviPanel(w, zadnji[w.id]));
+    }
+
+    async function osvjezi(force) {
+      const [r1, r2] = await Promise.all([fetch('/api/windows'), fetch('/api/log')]);
+      if (r1.status === 401) { location.href = '/login.html'; return; }
+      if (!r1.ok || !r2.ok) return;
+      const t1 = await r1.text();
+      const t2 = await r2.text();
+      if (!force && t1 + t2 === lastJson) return;
+
+      // ne prepisuj stranicu dok korisnik unosi nešto u kartici
+      const a = document.activeElement;
+      if (!force && a && a.closest && a.closest('.mcard') && /INPUT|SELECT/.test(a.tagName)) return;
+
+      lastJson = t1 + t2;
+      prozori = JSON.parse(t1);
+      render(prozori, JSON.parse(t2));
+    }
+
+    renderNav('manage');
+    napraviBulk();
+    osvjezi(true);
+    svakih(3000, () => osvjezi(false));
+  </script>
+</body>
+</html>

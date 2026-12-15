@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Statistika – Smart Window</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/stats.css">
+</head>
+<body>
+  <header id="nav"></header>
+
+  <main class="spage">
+    <section class="shero">
+      <h1>Statistika</h1>
+      <div id="status"></div>
+    </section>
+
+    <div class="sbar">
+      <select id="win" class="sel" aria-label="Prozor" onchange="promijeniProzor()"></select>
+      <div class="seg" id="tabs"></div>
+    </div>
+
+    <div id="empty" class="empty" hidden>
+      <b>Još nema podataka sa senzora za ovaj period.</b>
+      <p>Kad ESP32 počne slati očitanja, pojavit će se ovdje. Do tada možeš vidjeti kako stranica izgleda sa testnim podacima.</p>
+      <button class="btn act" onclick="seed()">Generiši testne podatke</button>
+    </div>
+
+    <div id="data" hidden>
+      <h2 class="sec">Trenutno</h2>
+      <div class="cards" id="now"></div>
+
+      <h2 class="sec">Sažetak perioda</h2>
+      <div class="cards" id="sum"></div>
+
+      <h2 class="sec">Kretanje kroz period</h2>
+      <div class="charts">
+        <div class="chart"><h3><i style="background:#dc2626"></i>Temperatura (°C)</h3><div class="gbox" id="gTemp"></div></div>
+        <div class="chart"><h3><i style="background:#2563eb"></i>Vlažnost zraka (%)</h3><div class="gbox" id="gHum"></div></div>
+        <div class="chart"><h3><i style="background:#d98a00"></i>Svjetlost (%)</h3><div class="gbox" id="gLight"></div></div>
+        <div class="chart"><h3><i style="background:#0891b2"></i>Intenzitet kiše (%)</h3><div class="gbox" id="gRain"></div></div>
+      </div>
+
+      <h2 class="sec">Aktivnost prozora</h2>
+      <div class="cards" id="act"></div>
+      <div class="charts" style="margin-top:18px">
+        <div class="chart"><h3><i style="background:#1f4a85"></i>Otvaranja po danima</h3><div class="gbox" id="gOpens"></div></div>
+        <div class="chart"><h3><i style="background:#f2b24c"></i>Događaji po uzroku</h3><div id="srcList"></div></div>
+      </div>
+
+      <div class="dangerzone">
+        <button class="btn ghost" onclick="obrisiPodatke()">Obriši podatke senzora za ovaj prozor</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="/common.js"></script>
+  <script>
+    const RANGES = [['24h', '24 sata', 2], ['7d', '7 dana', 7], ['30d', '30 dana', 30]];
+    let range = '24h';
+    let odabrani = null;
+
+    const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+    const DOOR = '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>';
+    const CLOCK = IKONE.clock;
+    const f = (v, d = 0, u = '') => v == null ? '–' : Number(v).toFixed(d) + u;   // broj ili crtica ako nema vrijednosti
+
+    function ikonaSvg(path) {
+      const s = el('span', 'ico');
+      s.innerHTML = '<svg viewBox="0 0 24 24">' + path + '</svg>';
+      return s;
+    }
+
+    function kpi(cls, path, l, v, s) {
+      const d = el('div', 'kpi');
+      const k = el('span', 'kico ' + cls);
+      k.appendChild(ikonaSvg(path));
+      d.appendChild(k);
+      d.appendChild(el('small', '', l));
+      d.appendChild(el('div', 'v', v));
+      d.appendChild(el('div', 's', s || ' '));
+      return d;
+    }
+
+    function prije(s) {
+      if (s < 60) return Math.round(s) + ' s';
+      if (s < 3600) return Math.round(s / 60) + ' min';
+      if (s < 86400) return Math.round(s / 3600) + ' h';
+      return Math.round(s / 86400) + ' d';
+    }
+
+    function trajanje(min) {
+      const h = Math.floor(min / 60), m = Math.round(min % 60);
+      return h > 0 ? `${h} h ${m} min` : `${m} min`;
+    }
+
+    function oznakaVremena(d) {
+      return range === '24h'
+        ? d.toLocaleTimeString('bs-BA', { hour: '2-digit', minute: '2-digit', hour12: TIME_FORMAT === '12h' })
+        : d.toLocaleDateString('bs-BA', { day: '2-digit', month: '2-digit' });
+    }
+
+    function punoVrijeme(d) {
+      return d.toLocaleString('bs-BA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: TIME_FORMAT === '12h' });
+    }
+
+    // grafikoni (čisti SVG, bez vanjskih biblioteka)
+    let gid = 0;
+    function linijski(box, pts, o) {
+      box.innerHTML = '';
+      pts = pts.filter(p => p.v != null);
+      if (pts.length === 0) { box.appendChild(el('div', 'noact', 'Nema podataka.')); return; }
+      const W = 520, H = 200, L = 40, R = 14, T = 12, B = 26;
+      const xs = pts.map(p => p.t.getTime());
+      const x0 = Math.min(...xs), x1 = Math.max(...xs);
+      let lo = o.min ?? Math.min(...pts.map(p => p.v));
+      let hi = o.max ?? Math.max(...pts.map(p => p.v));
+      if (o.min == null) lo = Math.floor(lo - 1);
+      if (o.max == null) hi = Math.ceil(hi + 1);
+      if (hi === lo) hi = lo + 1;
+      const X = t => L + (t - x0) / ((x1 - x0) || 1) * (W - L - R);
+      const Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+      const id = 'ga' + (++gid);
+
+      let s = `<svg viewBox="0 0 ${W} ${H}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">` +
+              `<stop offset="0" stop-color="${o.color}" stop-opacity=".28"/><stop offset="1" stop-color="${o.color}" stop-opacity="0"/></linearGradient></defs>`;
+      for (let i = 0; i <= 4; i++) {
+        const val = lo + (hi - lo) * i / 4;
+        const y = Y(val).toFixed(1);
+        s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e9eef6"/>` +
+             `<text x="${L - 8}" y="${Number(y) + 4}" text-anchor="end" font-size="11" fill="#7b8aa3">${val.toFixed(o.dec ?? 0)}</text>`;
+      }
+      for (let i = 0; i <= 3; i++) {
+        const t = x0 + (x1 - x0) * i / 3;
+        s += `<text x="${X(t).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#7b8aa3">${oznakaVremena(new Date(t))}</text>`;
+      }
+      const d = pts.map((p, i) => (i ? 'L' : 'M') + X(p.t.getTime()).toFixed(1) + ' ' + Y(p.v).toFixed(1)).join(' ');
+      const base = (H - B).toFixed(1);
+      const area = d + ` L${X(x1).toFixed(1)} ${base} L${X(x0).toFixed(1)} ${base} Z`;
+      s += `<path d="${area}" fill="url(#${id})"/>`;
+      s += `<path d="${d}" fill="none" stroke="${o.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      s += `<line class="hv" y1="${T}" y2="${H - B}" stroke="${o.color}" stroke-opacity=".35" stroke-dasharray="3 3" visibility="hidden"/>` +
+           `<circle class="hd" r="5" fill="#fff" stroke="${o.color}" stroke-width="2.5" visibility="hidden"/>` +
+           `<rect class="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg>`;
+      box.innerHTML = s;
+
+      // kad pređeš mišem (ili prstom) preko grafikona, vidi se tačna vrijednost
+      const svg = box.querySelector('svg');
+      const hv = svg.querySelector('.hv'), hd = svg.querySelector('.hd'), hit = svg.querySelector('.hit');
+      const tip = el('div', 'tip');
+      box.appendChild(tip);
+      const pokazi = e => {
+        const r = svg.getBoundingClientRect();
+        const sx = (e.clientX - r.left) / r.width * W;
+        let best = pts[0], bd = Infinity;
+        for (const p of pts) { const dd = Math.abs(X(p.t.getTime()) - sx); if (dd < bd) { bd = dd; best = p; } }
+        const px = X(best.t.getTime()), py = Y(best.v);
+        hv.setAttribute('x1', px); hv.setAttribute('x2', px); hv.setAttribute('visibility', 'visible');
+        hd.setAttribute('cx', px); hd.setAttribute('cy', py); hd.setAttribute('visibility', 'visible');
+        tip.innerHTML = `${best.v.toFixed(o.dec ?? 0)} ${o.unit || ''}<small>${punoVrijeme(best.t)}</small>`;
+        tip.style.left = (px / W * r.width) + 'px';
+        tip.style.top = (py / H * r.height - 12) + 'px';
+        tip.classList.add('show');
+      };
+      const sakrij = () => { hv.setAttribute('visibility', 'hidden'); hd.setAttribute('visibility', 'hidden'); tip.classList.remove('show'); };
+      hit.addEventListener('pointermove', pokazi);
+      hit.addEventListener('pointerdown', pokazi);
+      hit.addEventListener('pointerleave', sakrij);
+    }
+
+    function stupci(box, items, color) {
+      box.innerHTML = '';
+      const W = 520, H = 190, L = 28, R = 10, T = 16, B = 26;
+      const max = Math.max(1, ...items.map(i => i.v));
+      const n = items.length, bw = (W - L - R) / n;
+      const korak = Math.ceil(n / 10);
+      let s = `<svg viewBox="0 0 ${W} ${H}"><line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#d6dfec"/>`;
+      items.forEach((it, i) => {
+        const h = (it.v / max) * (H - T - B);
+        const w = Math.min(bw * 0.7, 44);              // uski stupci kad je malo dana
+        const cx = L + i * bw + bw / 2;
+        const x = cx - w / 2;
+        s += `<rect x="${x.toFixed(1)}" y="${(H - B - h).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(h, it.v ? 2 : 0).toFixed(1)}" rx="6" fill="${color}"/>`;
+        if (it.v > 0) s += `<text x="${cx.toFixed(1)}" y="${(H - B - h - 5).toFixed(1)}" text-anchor="middle" font-size="11" fill="#334155">${it.v}</text>`;
+        if (i % korak === 0) s += `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#7b8aa3">${it.label}</text>`;
+      });
+      box.innerHTML = s + '</svg>';
+    }
+
+    function poDanima(openTimes, brojDana) {
+      const danas = new Date();
+      danas.setHours(0, 0, 0, 0);
+      const dani = [];
+      for (let i = brojDana - 1; i >= 0; i--) {
+        const d = new Date(danas);
+        d.setDate(danas.getDate() - i);
+        dani.push({ key: d.toDateString(), label: d.toLocaleDateString('bs-BA', { day: '2-digit', month: '2-digit' }), v: 0 });
+      }
+      for (const t of openTimes) {
+        const k = utc(t).toDateString();
+        const dan = dani.find(x => x.key === k);
+        if (dan) dan.v++;
+      }
+      return dani;
+    }
+
+    // prikaz
+    function postaviStatus(on, tekst) {
+      const st = document.getElementById('status');
+      st.innerHTML = '';
+      st.append(el('span', 'dot' + (on ? ' on' : '')), tekst);
+    }
+
+    function prikazi(d) {
+      const empty = document.getElementById('empty');
+      const data = document.getElementById('data');
+
+      if (d.latest) {
+        const age = (Date.now() - utc(d.latest.timestamp).getTime()) / 1000;
+        postaviStatus(age < 120, age < 120
+          ? `Uređaj je aktivan (zadnji podatak prije ${prije(age)})`
+          : `Uređaj nije aktivan (zadnji podatak prije ${prije(age)})`);
+      } else {
+        postaviStatus(false, 'Ovaj prozor još nije poslao nijedno očitanje.');
+      }
+
+      if (!d.summary) { empty.hidden = false; data.hidden = true; return; }
+      empty.hidden = true;
+      data.hidden = false;
+
+      const l = d.latest || {};
+      const now = document.getElementById('now');
+      now.innerHTML = '';
+      now.append(
+        kpi('t', IKONE.thermo, 'Temperatura', f(l.temperature, 1, ' °C')),
+        kpi('h', IKONE.drop, 'Vlažnost zraka', f(l.humidity, 0, ' %')),
+        kpi('l', SUN, 'Svjetlost', f(l.light, 0, ' %'),
+            l.light == null ? '' : l.light >= 70 ? 'jako sunce' : l.light >= 30 ? 'svijetlo' : 'tamno'),
+        kpi('r', IKONE.rain, 'Kiša', l.rain == null ? '–' : l.rain >= 20 ? 'Pada kiša' : 'Suho',
+            l.rain == null ? '' : 'intenzitet ' + f(l.rain, 0, ' %'))
+      );
+
+      const s = d.summary;
+      const sum = document.getElementById('sum');
+      sum.innerHTML = '';
+      sum.append(
+        kpi('t', IKONE.thermo, 'Temperatura (prosjek)', f(s.temp.avg, 1, ' °C'), `min ${f(s.temp.min, 1)} · max ${f(s.temp.max, 1)}`),
+        kpi('h', IKONE.drop, 'Vlažnost (prosjek)', f(s.hum.avg, 1, ' %'), `min ${f(s.hum.min, 0)} · max ${f(s.hum.max, 0)}`),
+        kpi('l', SUN, 'Svjetlost (prosjek)', f(s.lightAvg, 0, ' %'), `najviše ${f(s.lightMax, 0)} %`),
+        kpi('r', IKONE.rain, 'Epizode kiše', String(s.rainEpisodes), `${s.readings} mjerenja`)
+      );
+
+      const ser = d.series.map(p => ({ t: new Date(p.t), temp: p.temp, hum: p.hum, light: p.light, rain: p.rain }));
+      linijski(document.getElementById('gTemp'), ser.map(p => ({ t: p.t, v: p.temp })), { color: '#dc2626', dec: 1, unit: '°C' });
+      linijski(document.getElementById('gHum'), ser.map(p => ({ t: p.t, v: p.hum })), { color: '#2563eb', min: 0, max: 100, unit: '%' });
+      linijski(document.getElementById('gLight'), ser.map(p => ({ t: p.t, v: p.light })), { color: '#d98a00', min: 0, max: 100, unit: '%' });
+      linijski(document.getElementById('gRain'), ser.map(p => ({ t: p.t, v: p.rain })), { color: '#0891b2', min: 0, max: 100, unit: '%' });
+
+      const a = d.activity;
+      const act = document.getElementById('act');
+      act.innerHTML = '';
+      act.append(
+        kpi('o', DOOR, 'Otvaranja', String(a.opens)),
+        kpi('c', CLOCK, 'Ukupno otvoren', trajanje(a.openMinutes)),
+        kpi('r', IKONE.rain, 'Zatvoreno zbog kiše', String(a.bySource.rain || 0))
+      );
+
+      const brojDana = RANGES.find(r => r[0] === range)[2];
+      stupci(document.getElementById('gOpens'), poDanima(a.openTimes, brojDana), '#1f4a85');
+
+      const sl = document.getElementById('srcList');
+      sl.innerHTML = '';
+      const izvori = Object.entries(a.bySource).sort((x, y) => y[1] - x[1]);
+      if (izvori.length === 0) sl.appendChild(el('div', 'noact', 'Nema događaja u ovom periodu.'));
+      const mx = Math.max(1, ...izvori.map(x => x[1]));
+      const BOJE = { app: '#1f4a85', schedule: '#f2b24c', rain: '#0891b2' };
+      for (const [k, n] of izvori) {
+        const row = el('div', 'srcrow');
+        const bar = el('div', 'bar');
+        const i = document.createElement('i');
+        i.style.width = (n / mx * 100) + '%';
+        i.style.background = BOJE[k] || '#94a3b8';
+        bar.appendChild(i);
+        row.append(el('span', '', IZVORI[k] || k), bar, el('b', '', String(n)));
+        sl.appendChild(row);
+      }
+    }
+
+    async function ucitaj() {
+      if (!odabrani) return;
+      const res = await fetch(`/api/windows/${odabrani}/stats?range=${range}`);
+      if (res.status === 401) { location.href = '/login.html'; return; }
+      if (!res.ok) return;
+      prikazi(await res.json());
+    }
+
+    function napraviTabove() {
+      const box = document.getElementById('tabs');
+      box.innerHTML = '';
+      for (const [k, naziv] of RANGES) {
+        const b = el('button', k === range ? 'on' : '', naziv);
+        b.onclick = () => { range = k; napraviTabove(); ucitaj(); };
+        box.appendChild(b);
+      }
+    }
+
+    function promijeniProzor() {
+      odabrani = Number(document.getElementById('win').value);
+      localStorage.setItem('statsWindow', odabrani);
+      ucitaj();
+    }
+
+    async function seed() {
+      const res = await fetch(`/api/windows/${odabrani}/seed-demo`, { method: 'POST' });
+      if (!res.ok) { alert(await greska(res)); return; }
+      ucitaj();
+    }
+
+    async function obrisiPodatke() {
+      if (!confirm('Obrisati sva očitanja senzora za ovaj prozor?')) return;
+      await fetch(`/api/windows/${odabrani}/readings`, { method: 'DELETE' });
+      ucitaj();
+    }
+
+    async function init() {
+      renderNav('stats');
+      const res = await fetch('/api/windows');
+      if (!res.ok) return;
+      const list = await res.json();
+      const sel = document.getElementById('win');
+      if (list.length === 0) {
+        postaviStatus(false, 'Još nemaš nijedan prozor. Dodaj ga na stranici Upravljanje prozorima.');
+        return;
+      }
+      for (const w of list) sel.add(new Option(`${w.name} – ${w.room}`, w.id));
+      const sacuvan = Number(localStorage.getItem('statsWindow'));
+      if (list.some(w => w.id === sacuvan)) sel.value = sacuvan;
+      odabrani = Number(sel.value);
+      napraviTabove();
+      ucitaj();
+      svakih(10000, ucitaj);
+    }
+    init();
+  </script>
+</body>
+</html>

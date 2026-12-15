@@ -1,0 +1,75 @@
+/* meni računa i dijalog obavještenja */
+:root { --dusk-1:#14335f; --dusk-2:#0b1d38; --amber:#f2b24c; --ink:#14213d; }
+
+/* zvonce: broj */
+.badge { position: absolute; margin: 0; font-size: 11px; background: var(--amber); color: #3a2a06; font-weight: 700; min-width: 18px; height: 18px; padding: 0 5px;
+         display: grid; place-items: center; line-height: 1; border-radius: 9px; top: 2px; right: 2px;
+         box-shadow: 0 0 0 2px #0f2749; }
+
+/* meni računa */
+.accwrap { position: relative; }
+.accmenu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; width: 280px; padding: 0; border: 1px solid rgba(20,51,95,.1); border-radius: 18px; overflow: hidden;
+           background: #fff; box-shadow: 0 18px 44px rgba(8,20,42,.28), 0 2px 6px rgba(8,20,42,.08);
+           transform-origin: top right; animation: popIn .16s ease-out; color: var(--ink); }
+.accmenu[hidden] { display: none; }
+@keyframes popIn { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+.acchead { display: flex; align-items: center; gap: 12px; padding: 16px 16px 14px;
+           background: linear-gradient(120deg, #17386a, #0b1d38); color: #fff; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; flex: none; display: grid; place-items: center;
+          background: var(--amber); color: #3a2a06; font-weight: 700; font-size: 18px; text-transform: uppercase; }
+.accwho { min-width: 0; }
+.accwho b { display: block; font-size: 13px; font-weight: 500; color: #aebfd8; }
+.accwho span { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.accbody { padding: 8px; }
+.accitem { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px;
+           background: transparent; color: #1e293b; font: inherit; font-size: 14px; font-weight: 500; text-decoration: none;
+           cursor: pointer; text-align: left; transition: background .12s; }
+.nav .accmenu a.accitem, .accmenu a.accitem { color: #1e293b; padding: 10px 12px; border-radius: 10px; }
+.accitem:hover, .nav .accmenu a.accitem:hover { background: #eef3fa; color: #1e293b; }
+.accitem .ico svg { width: 18px; height: 18px; color: #64748b; }
+.accitem.out:hover { background: #fdeceb; color: #b91c1c; }
+.accitem.out:hover .ico svg { color: #b91c1c; }
+.accsep { height: 1px; background: #e6edf6; margin: 6px 4px; }
+
+/* dijalog obavještenja */
+#notifDlg { width: 480px; max-width: 94vw; padding: 0; border: 0; border-radius: 22px; overflow: hidden; color: var(--ink);
+            box-shadow: 0 28px 70px rgba(8,20,42,.4); }
+#notifDlg[open] { animation: dlgIn .2s ease-out; }
+#notifDlg::backdrop { background: rgba(8,20,42,.5); backdrop-filter: blur(3px); }
+@keyframes dlgIn { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+.nhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px;
+         background: linear-gradient(120deg, #17386a, #0b1d38); color: #fff; }
+.nhead h3 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+.nhead small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: #aebfd8; }
+.nclose { width: 34px; height: 34px; border: 0; border-radius: 10px; background: rgba(255,255,255,.1); color: #fff;
+          cursor: pointer; font-size: 20px; line-height: 1; transition: background .12s; }
+.nclose:hover { background: rgba(255,255,255,.2); }
+#notifList { max-height: min(380px, 56vh); overflow-y: auto; padding: 12px; background: #f5f8fc; }
+.nitem { display: flex; gap: 12px; align-items: flex-start; padding: 12px; margin-bottom: 8px; background: #fff;
+         border: 1px solid #e3ebf5; border-radius: 14px; }
+.nitem:last-child { margin-bottom: 0; }
+.nitem.unread { border-color: #f2d49b; background: #fffaf0; }
+.nico { width: 36px; height: 36px; border-radius: 11px; flex: none; display: grid; place-items: center; background: #e8f0fb; color: #1d4ed8; }
+.nico svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nico.wind { background: #e8f0fb; color: #1d4ed8; }
+.nico.rain { background: #dcf2f7; color: #0e7490; }
+.nico.heat { background: #fff1d6; color: #b45309; }
+.ntext { min-width: 0; flex: 1; font-size: 14px; line-height: 1.4; }
+.ntime { margin-top: 3px; font-size: 12px; color: #7b8aa3; }
+.nitem.unread .ntext::after { content: ''; }
+.ndot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; margin-top: 6px; }
+.nempty { text-align: center; padding: 34px 12px; color: #64748b; font-size: 14px; }
+.nempty .ico { display: inline-flex; width: 46px; height: 46px; border-radius: 14px; align-items: center; justify-content: center;
+               background: #e8f0fb; color: #64748b; margin-bottom: 10px; }
+.nempty .ico svg { width: 24px; height: 24px; }
+.nfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 14px 20px; background: #fff;
+         border-top: 1px solid #e6edf6; }
+.nfoot .btn { border-radius: 10px; padding: 9px 14px; font-weight: 600; }
+.nfoot .grp { display: flex; gap: 8px; align-items: center; }
+.btn.linkish { background: transparent; color: #475569; }
+.btn.linkish:hover { background: #fdeceb; color: #b91c1c; }
+.btn.confirm { background: #dc2626; color: #fff; }
+.btn.confirm:hover { background: #b91c1c; }
+.nperm { background: #fff4dc; color: #7a4b00; border: 1px solid #f2d49b; }
+.nperm:hover { background: #ffecc2; }
+@media (prefers-reduced-motion: reduce) { .accmenu, #notifDlg[open] { animation: none; } }

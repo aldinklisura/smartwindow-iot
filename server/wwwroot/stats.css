@@ -1,0 +1,86 @@
+.spage { max-width: 1180px; margin: 0 auto; padding: 28px 32px 56px; }
+
+/* naslovni dio */
+.shero { position: relative; isolation: isolate; overflow: hidden; border-radius: 22px; color: #fff;
+         padding: 30px 36px 56px; min-height: 190px; display: flex; flex-direction: column; justify-content: center;
+         background: #0b1d38; box-shadow: 0 10px 30px rgba(11,29,56,.22); }
+.shero::after { content: ''; position: absolute; inset: 0; z-index: -2;
+                background: url(/img/stats-hero.jpg) center 40% / cover no-repeat;
+                animation: heroSettle 2.4s ease-out both; }
+.shero::before { content: ''; position: absolute; inset: 0; z-index: -1;
+                 background: linear-gradient(100deg, rgba(11,29,56,.90) 0%, rgba(11,29,56,.62) 55%, rgba(20,51,95,.28) 100%); }
+@keyframes heroSettle { from { transform: scale(1.08); } to { transform: scale(1); } }
+.shero h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -.025em; line-height: 1.1; text-shadow: 0 2px 14px rgba(0,0,0,.35); }
+#status { margin-top: 10px; display: flex; align-items: center; gap: 9px; font-size: 15px; color: #dbe6f7; }
+#status .dot { background: #94a3b8; }
+#status .dot.on { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.28); }
+
+/* kontrole (plutaju preko naslovnog dijela) */
+.sbar { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between;
+        margin: -30px 24px 26px; padding: 10px 14px; background: rgba(255,255,255,.92); backdrop-filter: blur(8px);
+        border: 1px solid rgba(20,51,95,.08); border-radius: 18px;
+        box-shadow: 0 1px 2px rgba(15,36,66,.05), 0 10px 26px rgba(15,36,66,.12); }
+.sbar .sel { padding: 10px 36px 10px 14px; border: 1px solid #d3deed; border-radius: 12px; font-size: 14.5px; font-weight: 600; color: var(--ink);
+             background: #fff; appearance: none; cursor: pointer; min-width: 220px;
+             background-image: linear-gradient(45deg, transparent 50%, #64748b 50%), linear-gradient(135deg, #64748b 50%, transparent 50%);
+             background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%; background-size: 5px 5px; background-repeat: no-repeat; }
+.sbar .sel:focus-visible { outline: 3px solid rgba(37,99,235,.45); outline-offset: 2px; }
+.seg { display: inline-flex; padding: 4px; background: #e8eef8; border-radius: 14px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 8px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; color: #475569; cursor: pointer; }
+.seg button:hover { color: var(--ink); }
+.seg button.on { background: #fff; color: #14335f; box-shadow: 0 2px 6px rgba(15,36,66,.15); }
+.seg button:focus-visible { outline: 3px solid rgba(37,99,235,.45); outline-offset: 1px; }
+
+h2.sec { font-size: 21px; letter-spacing: -.015em; margin: 30px 0 14px; color: var(--ink); }
+
+/* pokazatelji */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+.kpi { background: #fff; border-radius: 20px; padding: 16px 18px; border: 1px solid rgba(20,51,95,.08);
+       box-shadow: 0 1px 2px rgba(15,36,66,.05), 0 6px 18px rgba(15,36,66,.06); display: grid; grid-template-columns: 44px 1fr; column-gap: 14px; align-items: center; }
+.kico { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; grid-row: span 3; }
+.kico .ico svg { width: 22px; height: 22px; }
+.kico.t { background: #fde8e8; color: #dc2626; }
+.kico.h { background: #e2ecfd; color: #2563eb; }
+.kico.l { background: #fff1d6; color: #c77700; }
+.kico.r { background: #dcf2f7; color: #0e7490; }
+.kico.o { background: #e2f6ea; color: #15803d; }
+.kico.c { background: #e9eef6; color: #475569; }
+.kpi small { color: #64748b; font-size: 13px; }
+.kpi .v { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpi .s { font-size: 12.5px; color: #64748b; margin-top: 1px; }
+
+/* grafikoni */
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); gap: 18px; }
+.chart { background: #fff; border-radius: 22px; padding: 18px 20px 12px; border: 1px solid rgba(20,51,95,.08);
+         box-shadow: 0 1px 2px rgba(15,36,66,.05), 0 8px 22px rgba(15,36,66,.07); position: relative; }
+.chart h3 { margin: 0 0 6px; font-size: 16px; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; }
+.chart h3 i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.gbox { position: relative; }
+.tip { position: absolute; pointer-events: none; transform: translate(-50%, -100%); background: #0f2749; color: #fff; font-size: 12.5px;
+       padding: 6px 10px; border-radius: 10px; white-space: nowrap; box-shadow: 0 6px 16px rgba(8,20,42,.3); opacity: 0; transition: opacity .12s; z-index: 3; }
+.tip small { display: block; color: #aebfd8; font-size: 11.5px; }
+.tip.show { opacity: 1; }
+
+/* aktivnost */
+.srcrow { display: grid; grid-template-columns: 130px minmax(0, 1fr) 36px; gap: 12px; align-items: center; padding: 9px 0; font-size: 14px; }
+.srcrow + .srcrow { border-top: 1px solid #edf1f7; }
+.bar { height: 10px; background: #eef2f8; border-radius: 999px; overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 999px; }
+.srcrow b { text-align: right; font-variant-numeric: tabular-nums; }
+.noact { color: #64748b; font-size: 14px; padding: 10px 0; }
+
+/* prazno stanje */
+.empty { background: #fff; border-radius: 22px; padding: 30px; text-align: center; border: 1px dashed #bfd0e6; margin-top: 10px; }
+.empty b { font-size: 18px; }
+.empty p { max-width: 520px; margin: 8px auto 16px; color: #64748b; }
+.dangerzone { margin-top: 26px; }
+
+@media (max-width: 640px) {
+  .spage { padding: 18px 16px 40px; }
+  .shero { padding: 24px 22px 50px; }
+  .sbar { margin: -30px 8px 22px; }
+  .charts { grid-template-columns: minmax(0, 1fr); }
+  .srcrow { grid-template-columns: 100px minmax(0, 1fr) 30px; }
+}
+@media (prefers-reduced-motion: reduce) { .shero::after { animation: none; } }

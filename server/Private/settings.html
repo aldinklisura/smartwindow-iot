@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Postavke – Smart Window</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/settings.css">
+</head>
+<body>
+  <header id="nav"></header>
+
+  <main class="spage">
+    <div class="shead">
+      <h1>Postavke</h1>
+      <p>Prikaz, upozorenja, lokacija i sigurnost računa.</p>
+    </div>
+
+    <section class="sgroup">
+      <h2><span data-ico="sliders"></span>Opšte</h2>
+
+      <div class="srow">
+        <div class="slabel"><b>Format vremena</b><span>Kako se prikazuju sati u cijeloj aplikaciji.</span></div>
+        <div class="sctl">
+          <div class="seg">
+            <label><input type="radio" name="tf" value="24h"><span>24h (18:30)</span></label>
+            <label><input type="radio" name="tf" value="12h"><span>AM/PM (6:30 PM)</span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="srow">
+        <div class="slabel"><b>Upozorenje na vjetar</b><span>Obavještenje stiže kad udari vjetra pređu ovu vrijednost.</span></div>
+        <div class="sctl"><div class="unit"><input type="number" id="wind" min="10" max="120" step="1"><span>km/h</span></div></div>
+      </div>
+
+      <div class="srow">
+        <div class="slabel"><b>Historija događaja</b><span>Stariji događaji se automatski brišu. Statistika se računa iz ove historije.</span></div>
+        <div class="sctl">
+          <div class="pair">
+            <select id="logDays" aria-label="Čuvaj događaje">
+              <option value="30">30 dana</option>
+              <option value="90">90 dana</option>
+              <option value="180">180 dana</option>
+              <option value="365">godinu dana</option>
+            </select>
+            <select id="logMax" aria-label="Najviše po prozoru">
+              <option value="100">100 po prozoru</option>
+              <option value="200">200 po prozoru</option>
+              <option value="500">500 po prozoru</option>
+              <option value="1000">1000 po prozoru</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="sfoot">
+        <button class="btn act" onclick="spremiOpste()">Spremi</button>
+        <span id="msgOpste" class="msg"></span>
+      </div>
+    </section>
+
+    <section class="sgroup">
+      <h2><span data-ico="pin"></span>Lokacija kuće</h2>
+      <div class="srow">
+        <div class="slabel"><b>Trenutna lokacija</b><span>Koristi se za vremensku prognozu u bočnoj traci.</span></div>
+        <div class="sctl"><div id="locCur" class="curloc">Nije postavljena</div></div>
+      </div>
+      <div class="srow">
+        <div class="slabel"><b>Promijeni lokaciju</b><span>Upiši grad, općinu ili mjesto i izaberi rezultat.</span></div>
+        <div class="sctl">
+          <input type="search" id="locQ" name="lokacija-pretraga" autocomplete="off"
+            data-lpignore="true" data-1p-ignore placeholder="Grad, općina ili mjesto"
+            onkeydown="if (event.key === 'Enter') trazi()">
+          <button class="btn ghost" onclick="trazi()">Traži</button>
+          <div id="locRes"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sgroup">
+      <h2><span data-ico="bell"></span>Obavještenja preglednika</h2>
+      <div class="srow">
+        <div class="slabel"><b>Skočna obavještenja</b><span>Prikazuju se i kad aplikacija nije u prvom planu.</span></div>
+        <div class="sctl">
+          <div id="permStatus" class="status"></div>
+          <div class="btnrow">
+            <button class="btn act" id="permBtn" onclick="traziDozvolu()">Uključi obavještenja</button>
+            <button class="btn ghost" id="permTest" onclick="probno()">Pošalji probno obavještenje</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sgroup">
+      <h2><span data-ico="user"></span>Sigurnost</h2>
+      <div class="srow">
+        <div class="slabel"><b>Promjena lozinke</b><span>Nova lozinka mora imati najmanje 8 znakova.</span></div>
+        <div class="sctl">
+          <input type="password" id="pwCur" name="pw-trenutna" placeholder="Trenutna lozinka"
+            autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
+          <input type="password" id="pwNew" name="pw-nova" placeholder="Nova lozinka"
+            autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
+          <input type="password" id="pwNew2" name="pw-nova2" placeholder="Ponovi novu lozinku"
+            autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
+        </div>
+      </div>
+      <div class="sfoot">
+        <button class="btn act" onclick="promijeniLozinku()">Promijeni lozinku</button>
+        <span id="msgPw" class="msg"></span>
+      </div>
+    </section>
+  </main>
+
+  <script src="/common.js"></script>
+  <script>
+    const JSON_H = { 'Content-Type': 'application/json' };
+
+    function poruka(id, tekst, ok) {
+      const e = document.getElementById(id);
+      e.textContent = tekst;
+      e.className = 'msg ' + (ok ? 'ok' : 'err');
+    }
+
+    // opšte
+    async function ucitaj() {
+      const res = await fetch('/api/settings');
+      if (!res.ok) return;
+      const s = await res.json();
+      document.querySelector(`input[name=tf][value="${s.timeFormat}"]`).checked = true;
+      document.getElementById('wind').value = s.windLimitKmh;
+
+      document.getElementById('logDays').value = s.logRetentionDays;
+      document.getElementById('logMax').value = s.logMaxPerWindow;
+    }
+
+    async function spremiOpste() {
+      const tf = document.querySelector('input[name=tf]:checked').value;
+      const wind = Number(document.getElementById('wind').value);
+      const res = await fetch('/api/settings', {
+        method: 'PUT', headers: JSON_H,
+        body: JSON.stringify({
+          timeFormat: tf,
+          windLimitKmh: wind,
+          logRetentionDays: Number(document.getElementById('logDays').value),
+          logMaxPerWindow: Number(document.getElementById('logMax').value)
+        })
+      });
+      if (!res.ok) { poruka('msgOpste', await greska(res), false); return; }
+      localStorage.setItem('timeFormat', tf);
+      poruka('msgOpste', 'Spremljeno', true);
+      if (tf !== TIME_FORMAT) setTimeout(() => location.reload(), 600);
+    }
+
+    // lokacija
+    async function ucitajLokaciju() {
+      const res = await fetch('/api/location');
+      const cur = document.getElementById('locCur');
+      if (res.status !== 200) { cur.textContent = 'Nije postavljena'; return; }
+      const l = await res.json();
+      cur.textContent = l.name;
+    }
+
+    async function trazi() {
+      const q = document.getElementById('locQ').value;
+      const box = document.getElementById('locRes');
+      box.innerHTML = '';
+      const res = await fetch('/api/geocode?q=' + encodeURIComponent(q));
+      if (!res.ok) { box.appendChild(el('div', 'room', 'Pretraga nije uspjela.')); return; }
+      const list = await res.json();
+      if (list.length === 0) { box.appendChild(el('div', 'room', 'Nema rezultata.')); return; }
+      for (const p of list) {
+        const item = el('div', 'locitem', p.name);
+        item.onclick = () => sacuvajLokaciju(p.name, p.latitude, p.longitude);
+        box.appendChild(item);
+      }
+    }
+
+    async function sacuvajLokaciju(name, latitude, longitude) {
+      const res = await fetch('/api/location', {
+        method: 'POST', headers: JSON_H,
+        body: JSON.stringify({ name, latitude, longitude })
+      });
+      if (!res.ok) { poruka('msgOpste', await greska(res), false); return; }
+      document.getElementById('locRes').innerHTML = '';
+      document.getElementById('locQ').value = '';
+      ucitajLokaciju();
+    }
+
+    // obavještenja preglednika
+    function osvjeziDozvolu() {
+      const st = document.getElementById('permStatus');
+      const b = document.getElementById('permBtn');
+      const t = document.getElementById('permTest');
+      if (!('Notification' in window)) {
+        st.textContent = 'Ovaj preglednik ne podržava obavještenja.';
+        b.hidden = true; t.hidden = true;
+        return;
+      }
+      const p = Notification.permission;
+      st.className = 'status ' + (p === 'granted' ? 'on' : p === 'denied' ? 'off' : '');
+      st.innerHTML = '<i></i>';
+      st.append(p === 'granted' ? 'Uključena'
+        : p === 'denied' ? 'Blokirana u pregledniku (odblokiraj je preko ikone lokota pored adrese)'
+        : 'Nisu uključena');
+      b.hidden = p !== 'default';
+      t.hidden = p !== 'granted';
+    }
+
+    async function traziDozvolu() {
+      await Notification.requestPermission();
+      osvjeziDozvolu();
+    }
+
+    function probno() {
+      new Notification('Smart Window', { body: 'Probno obavještenje – sve radi.' });
+    }
+
+    // lozinka
+    async function promijeniLozinku() {
+      const cur = document.getElementById('pwCur').value;
+      const nw = document.getElementById('pwNew').value;
+      const nw2 = document.getElementById('pwNew2').value;
+      if (nw.length < 8) { poruka('msgPw', 'Nova lozinka mora imati najmanje 8 znakova.', false); return; }
+      if (nw !== nw2) { poruka('msgPw', 'Nove lozinke se ne poklapaju.', false); return; }
+
+      const res = await fetch('/api/password', {
+        method: 'POST', headers: JSON_H,
+        body: JSON.stringify({ current: cur, new: nw })
+      });
+      if (!res.ok) { poruka('msgPw', await greska(res), false); return; }
+      ['pwCur', 'pwNew', 'pwNew2'].forEach(id => document.getElementById(id).value = '');
+      poruka('msgPw', 'Lozinka je promijenjena', true);
+    }
+
+    document.querySelectorAll('[data-ico]').forEach(e => e.appendChild(ikona(e.dataset.ico)));
+    renderNav('settings');
+    ucitaj();
+    ucitajLokaciju();
+    osvjeziDozvolu();
+  </script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registracija – Smart Window</title>
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body>
+  <div class="auth">
+    <aside class="aside" style="--pic:url('/img/auth-register.jpg')">
+      <div class="brand"><img src="/img/logo.png" alt="" onerror="this.remove()">Smart Window</div>
+      <div class="tag">
+        <h2>Tvoj prozor, tvoja pravila.</h2>
+        <p>Napravi račun, poveži prozor i postavi rasporede otvaranja.</p>
+      </div>
+    </aside>
+
+    <main class="pane">
+      <div class="box">
+        <h1>Registracija</h1>
+        <p class="sub">Napravi račun za Smart Window.</p>
+        <form onsubmit="registruj(event)">
+          <div class="field">
+            <label for="email">Email</label>
+            <input type="email" id="email" autocomplete="username" required autofocus>
+          </div>
+          <div class="field pw">
+            <label for="password">Lozinka</label>
+            <input type="password" id="password" autocomplete="new-password" required minlength="8">
+            <button type="button" class="peek" onclick="peek(this)" aria-label="Prikaži ili sakrij lozinku">Prikaži</button>
+          </div>
+          <div class="hint">Najmanje 8 znakova.</div>
+          <button type="submit" class="go" id="btn">Registruj se</button>
+        </form>
+        <div id="msg" role="alert"></div>
+        <p class="alt">Već imaš račun? <a href="login.html">Prijavi se</a></p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function peek(btn) {
+      const i = btn.previousElementSibling;
+      const show = i.type === 'password';
+      i.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Sakrij' : 'Prikaži';
+    }
+
+    // greške sa servera dolaze kao JSON string, pa ih raspakujem
+    async function greska(res) {
+      const t = await res.text();
+      try { const v = JSON.parse(t); return typeof v === 'string' ? v : t; } catch { return t; }
+    }
+
+    async function registruj(e) {
+      e.preventDefault();
+      const msg = document.getElementById('msg');
+      const btn = document.getElementById('btn');
+      msg.textContent = ''; msg.className = '';
+      btn.disabled = true;
+
+      let res;
+      try {
+        res = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value
+          })
+        });
+      } catch {
+        msg.className = 'err';
+        msg.textContent = 'Server nije dostupan.';
+        btn.disabled = false;
+        return;
+      }
+
+      if (res.ok) {
+        msg.className = 'ok';
+        msg.textContent = 'Račun je napravljen! Preusmjeravam na prijavu...';
+        setTimeout(() => location.href = 'login.html', 1200);
+      } else {
+        msg.className = 'err';
+        msg.textContent = await greska(res);
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

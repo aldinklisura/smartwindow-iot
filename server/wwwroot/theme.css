@@ -1,0 +1,66 @@
+/* zajednička tema: tamnoplava + amber */
+:root {
+  --dusk-1: #14335f;
+  --dusk-2: #0b1d38;
+  --amber: #f2b24c;
+  --mist: #aebfd8;
+  --ink: #14213d;
+}
+
+body { background: #e8eef8; }
+body::before { content: ''; position: fixed; inset: -30px; z-index: -2;
+               background: url(/img/login-bg.png) center / cover no-repeat;
+               filter: blur(16px) saturate(1.2); opacity: .7; }
+body::after { content: ''; position: fixed; inset: 0; z-index: -1;
+              background: linear-gradient(180deg, rgba(232,238,248,.45) 0%, rgba(240,244,250,.76) 70%),
+                          radial-gradient(800px 480px at 100% 0%, rgba(242,178,76,.20), transparent 65%); }
+
+/* dugmad */
+.btn:focus-visible, .schbtn:focus-visible { outline: 3px solid rgba(37,99,235,.45); outline-offset: 2px; }
+.btn.act { display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: #fff;
+           padding: 11px 16px; border-radius: 14px; font-weight: 600; font-size: 14px;
+           background: linear-gradient(180deg, #1f4a85 0%, #14335f 100%);
+           box-shadow: 0 6px 14px rgba(20,51,95,.32), inset 0 1px 0 rgba(255,255,255,.18);
+           transition: transform .15s, box-shadow .15s, filter .15s; }
+.btn.act:hover { filter: brightness(1.12); transform: translateY(-1px);
+                 box-shadow: 0 10px 20px rgba(20,51,95,.36), inset 0 1px 0 rgba(255,255,255,.18); }
+.btn.ghost { display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: #fff; color: #334155;
+             border: 1px solid #d3deed; border-radius: 12px; font-weight: 600; padding: 9px 14px; }
+.btn.ghost:hover { background: #f1f5fb; color: var(--ink); }
+.btn.ghost .ico svg { width: 16px; height: 16px; }
+.btn.lockbtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: #fff; color: #334155;
+               border: 1px solid #d3deed; border-radius: 14px; font-weight: 600; padding: 11px 16px; }
+.btn.lockbtn:hover { background: #f1f5fb; }
+.btn.lockbtn .ico svg { width: 16px; height: 16px; }
+.btn.lockbtn.on { background: #fff4dc; border-color: var(--amber); color: #7a4b00; }
+.btn.lockbtn.on:hover { background: #ffecc2; }
+.btn.amber { background: var(--amber); color: #3a2a06; font-weight: 600; border-radius: 12px; padding: 10px 16px; }
+.btn.amber:hover { background: #f7c46f; }
+.btn.sq { width: 42px; height: 42px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+          background: #fff; color: #475569; border: 1px solid #d3deed; border-radius: 14px; }
+.btn.sq:hover { background: #f1f5fb; color: var(--ink); }
+.btn.sq.danger:hover { background: #fdeceb; color: #b91c1c; border-color: #f3c4c1; }
+.btn.sq .ico svg { width: 18px; height: 18px; }
+
+/* status i senzori */
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; }
+.dot.on { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.2); }
+.devline { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #64748b; }
+.sensline { display: flex; flex-wrap: wrap; gap: 6px; }
+.sens { display: inline-flex; align-items: center; gap: 6px; background: #eef3fa; color: #1e293b;
+        border-radius: 999px; padding: 5px 12px 5px 9px; font-size: 13px; font-weight: 500; }
+.sens .ico svg { width: 15px; height: 15px; color: #2563eb; }
+.sens.wet { background: #dcf2f7; }
+.sens.wet .ico svg { color: #0891b2; }
+
+/* događaji (zajednički redovi) */
+.evico { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.evico svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2;
+             stroke-linecap: round; stroke-linejoin: round; }
+.evico.open   { background: #e2f6ea; color: #15803d; }
+.evico.close  { background: #e9eef6; color: #475569; }
+.evico.rain   { background: #dcf2f7; color: #0e7490; }
+.evico.lock   { background: #fdeceb; color: #b91c1c; }
+.evico.unlock { background: #fff3d9; color: #a15c00; }
+.evsrc { background: #eef3fa; color: #475569; border-radius: 999px; padding: 1px 10px; font-size: 12px; }
+.evsrc.rain { background: #dcf2f7; color: #0e7490; }

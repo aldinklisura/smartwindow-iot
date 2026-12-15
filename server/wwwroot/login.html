@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prijava – Smart Window</title>
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body>
+  <div class="auth">
+    <aside class="aside" style="--pic:url('/img/auth-login.jpg')">
+      <div class="brand"><img src="/img/logo.png" alt="" onerror="this.remove()">Smart Window</div>
+      <div class="tag">
+        <h2>Prozori koji sami paze na kišu.</h2>
+        <p>Otvaraj i zatvaraj prozore iz aplikacije, a senzor ih zatvori čim padne prva kap.</p>
+      </div>
+    </aside>
+
+    <main class="pane">
+      <div class="box">
+        <h1>Prijava</h1>
+        <p class="sub">Dobrodošao nazad u Smart Window.</p>
+        <form onsubmit="prijava(event)">
+          <div class="field">
+            <label for="email">Email</label>
+            <input type="email" id="email" autocomplete="username" required autofocus>
+          </div>
+          <div class="field pw">
+            <label for="password">Lozinka</label>
+            <input type="password" id="password" autocomplete="current-password" required>
+            <button type="button" class="peek" onclick="peek(this)" aria-label="Prikaži ili sakrij lozinku">Prikaži</button>
+          </div>
+          <button type="submit" class="go" id="btn">Prijavi se</button>
+        </form>
+        <div id="msg" role="alert"></div>
+        <p class="alt">Nemaš račun? <a href="register.html">Registruj se</a></p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function peek(btn) {
+      const i = btn.previousElementSibling;
+      const show = i.type === 'password';
+      i.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Sakrij' : 'Prikaži';
+    }
+
+    async function prijava(e) {
+      e.preventDefault();
+      const msg = document.getElementById('msg');
+      const btn = document.getElementById('btn');
+      msg.textContent = ''; msg.className = '';
+      btn.disabled = true;
+
+      let res;
+      try {
+        res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value
+          })
+        });
+      } catch {
+        msg.className = 'err';
+        msg.textContent = 'Server nije dostupan.';
+        btn.disabled = false;
+        return;
+      }
+
+      if (res.ok) {
+        location.href = '/dashboard';
+      } else {
+        msg.className = 'err';
+        msg.textContent = 'Pogrešan email ili lozinka.';
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

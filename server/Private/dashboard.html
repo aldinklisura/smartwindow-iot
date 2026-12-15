@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Window</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/dashboard.css">
+</head>
+<body>
+  <header id="nav"></header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <h3 class="sbtitle">Na vašoj lokaciji <span>(internet)</span></h3>
+
+      <div class="wlist">
+        <div class="wrow"><span class="tico" data-ico="thermo"></span>
+          <span class="wl">Temperatura</span><span class="wv" id="temp">--</span></div>
+        <div class="wrow"><span class="tico" data-ico="drop"></span>
+          <span class="wl">Vlažnost</span><span class="wv" id="hum">--</span></div>
+        <div class="wrow"><span class="tico" data-ico="wind"></span>
+          <span class="wl">Vjetar<em id="gust"></em></span><span class="wv" id="wind">--</span></div>
+        <div class="wrow"><span class="tico" data-ico="rain"></span>
+          <span class="wl">Kiša<em id="rainmm"></em></span><span class="wv" id="rain">--</span></div>
+      </div>
+
+      <hr class="sbline">
+
+      <div class="panel">
+        <span class="pico" data-ico="pin"></span>
+        <div class="pbody">
+          <div class="plabel">Lokacija kuće</div>
+          <div class="pval" id="loc">--</div>
+          <a class="pbtn" href="#" onclick="otvoriLokaciju(); return false;">Promijeni</a>
+        </div>
+      </div>
+
+      <div class="panel" id="tunPanel">
+        <span class="pico" data-ico="globe"></span>
+        <div class="pbody">
+          <div class="plabel">Javni link za druge</div>
+          <div class="pval small" id="tunUrl">Nije aktivan</div>
+          <a class="pbtn" href="#" id="tunBtn" onclick="kopirajLink(); return false;" hidden>Kopiraj</a>
+        </div>
+      </div>
+
+      <div class="panel testpanel" id="simStat">
+        <span class="pico" data-ico="clock"></span>
+        <div class="pbody">
+          <div class="plabel">Testni režim</div>
+          <div class="pval small" id="simClock">Isključena</div>
+          <a class="pbtn" href="#" onclick="otvoriSim(); return false;">Podesi / pokreni</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+
+      <div id="simBar" class="alertbar simbar" hidden>
+        <span id="simBarText"></span>
+        <button class="btn" style="margin-left:12px" onclick="iskljuciSim()">Isključi sve</button>
+      </div>
+
+      <div id="alert" class="alertbar" hidden></div>
+
+      <section class="hero">
+        <div class="hero-text">
+          <h2>Moji prozori</h2>
+          <p id="summary" class="hero-sub"></p>
+          <button class="btn" id="btnCloseAll" onclick="zatvoriSve()" hidden>Zatvori sve otvorene</button>
+        </div>
+      </section>
+      <div class="windows" id="windows"></div>
+
+      <div class="sechead">
+        <h2>Zadnji događaji</h2>
+        <button class="btn ghost" onclick="obrisiLog()">Obriši sve</button>
+      </div>
+      
+      <div id="log"></div>
+    </main>
+  </div>
+
+  <dialog id="locDlg">
+    <h3 style="margin-top:0">Lokacija kuće</h3>
+    <input id="locQ" placeholder="Upiši grad ili mjesto" onkeydown="if (event.key === 'Enter') trazi()">
+    <button class="btn" onclick="trazi()">Traži</button>
+    <div id="locRes" style="margin:12px 0"></div>
+    <button class="btn gray" onclick="document.getElementById('locDlg').close()">Zatvori</button>
+  </dialog>
+
+  <dialog id="schDlg">
+    <h3 id="schTitle" style="margin-top:0">Raspored</h3>
+    <div id="schList"></div>
+    <hr>
+    <b>Novi raspored</b>
+    <div class="timerow">
+      Otvori u <span id="schOpen"></span>
+      zatvori u <span id="schClose"></span>
+    </div>
+    <div id="schDays" style="margin-bottom:12px"></div>
+    <button class="btn" onclick="dodajRaspored()">Dodaj raspored</button>
+    <button class="btn gray" onclick="document.getElementById('schDlg').close()">Zatvori</button>
+  </dialog>
+
+  <dialog id="simDlg">
+    <h3 style="margin-top:0">Simulacija vremena</h3>
+    <p class="room">Samo za testiranje. Zadano je stvarno vrijeme od trenutnog sata, što ništa ne mijenja. Za provjeru rasporeda izaberi brži sat i početno vrijeme. Vrijedi za cijeli server.</p>
+    <div class="timerow">Brzina:
+      <select id="simSpeed" class="tsel">
+        <option value="1">24 h = 24 h (stvarno vrijeme)</option>
+        <option value="60">24 h = 24 minute</option>
+        <option value="360">24 h = 4 minute</option>
+        <option value="3600">24 h = 24 sekunde</option>
+      </select>
+    </div>
+    
+    <div class="timerow">Početno vrijeme: <span id="simStart"></span></div>
+
+    <hr>
+    <b>Simulacija vremenskih uslova</b>
+    <div class="timerow">
+      <label><input type="checkbox" id="simRain" onchange="postaviVrijeme()"> Simuliraj kišu</label>
+      <label><input type="checkbox" id="simWind" onchange="postaviVrijeme()"> Simuliraj jak vjetar</label>
+    </div>
+
+    <button class="btn" onclick="pokreniSim()">Pokreni</button>
+    <button class="btn red" onclick="zaustaviSim()">Zaustavi</button>
+    <button class="btn gray" onclick="document.getElementById('simDlg').close()">Zatvori</button>
+  </dialog>
+
+  <script src="/common.js"></script>
+  <script src="/dashboard.js"></script>
+</body>
+</html>

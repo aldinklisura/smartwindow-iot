@@ -1,0 +1,14 @@
+# .NET
+bin/
+obj/
+.vs/
+*.user
+
+# tajne (kopiraj iz *.example fajlova)
+server/appsettings.Development.json
+esp32/**/secrets.h
+
+# logovi i privremeno
+tunnel.log
+*.log
+*.bak*
